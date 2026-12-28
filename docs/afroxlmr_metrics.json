@@ -1,0 +1,167 @@
+{
+  "model": "Davlan/afro-xlmr-mini",
+  "temperature_T": 0.7697,
+  "conformal_alpha": 0.02,
+  "conformal_q_hat": 0.9674,
+  "languages": {
+    "english": {
+      "accuracy": 0.964,
+      "macro_f1": 0.9599,
+      "emergency_recall_raw": 0.9257,
+      "emergency_recall_conformal": 0.9324,
+      "avg_conformal_set_size": 1.138,
+      "ece": 0.0044,
+      "confusion_matrix": [
+        [
+          1422,
+          25,
+          1
+        ],
+        [
+          61,
+          1117,
+          2
+        ],
+        [
+          4,
+          7,
+          137
+        ]
+      ]
+    },
+    "twi_english": {
+      "accuracy": 0.955,
+      "macro_f1": 0.9464,
+      "emergency_recall_raw": 0.9189,
+      "emergency_recall_conformal": 0.9257,
+      "avg_conformal_set_size": 1.173,
+      "ece": 0.0087,
+      "confusion_matrix": [
+        [
+          1421,
+          26,
+          1
+        ],
+        [
+          78,
+          1094,
+          8
+        ],
+        [
+          3,
+          9,
+          136
+        ]
+      ]
+    },
+    "ewe_english": {
+      "accuracy": 0.9571,
+      "macro_f1": 0.9529,
+      "emergency_recall_raw": 0.9189,
+      "emergency_recall_conformal": 0.9257,
+      "avg_conformal_set_size": 1.143,
+      "ece": 0.0065,
+      "confusion_matrix": [
+        [
+          1416,
+          31,
+          1
+        ],
+        [
+          72,
+          1105,
+          3
+        ],
+        [
+          3,
+          9,
+          136
+        ]
+      ]
+    }
+  },
+  "colloquial_probes": [
+    {
+      "id": "twi_bleeding",
+      "expected": "emergency",
+      "predicted": "urgent",
+      "conformal_set": [
+        "routine",
+        "urgent"
+      ],
+      "probs": {
+        "routine": 0.303,
+        "urgent": 0.691,
+        "emergency": 0.007
+      }
+    },
+    {
+      "id": "twi_headache",
+      "expected": "emergency",
+      "predicted": "routine",
+      "conformal_set": [
+        "routine"
+      ],
+      "probs": {
+        "routine": 0.964,
+        "urgent": 0.029,
+        "emergency": 0.007
+      }
+    },
+    {
+      "id": "twi_no_movement",
+      "expected": "emergency",
+      "predicted": "routine",
+      "conformal_set": [
+        "routine",
+        "urgent"
+      ],
+      "probs": {
+        "routine": 0.702,
+        "urgent": 0.292,
+        "emergency": 0.006
+      }
+    },
+    {
+      "id": "twi_routine_food",
+      "expected": "routine",
+      "predicted": "routine",
+      "conformal_set": [
+        "routine",
+        "urgent"
+      ],
+      "probs": {
+        "routine": 0.876,
+        "urgent": 0.119,
+        "emergency": 0.006
+      }
+    },
+    {
+      "id": "ewe_bleeding",
+      "expected": "emergency",
+      "predicted": "routine",
+      "conformal_set": [
+        "routine"
+      ],
+      "probs": {
+        "routine": 0.973,
+        "urgent": 0.018,
+        "emergency": 0.008
+      }
+    },
+    {
+      "id": "ewe_routine_water",
+      "expected": "routine",
+      "predicted": "urgent",
+      "conformal_set": [
+        "routine",
+        "urgent"
+      ],
+      "probs": {
+        "routine": 0.043,
+        "urgent": 0.95,
+        "emergency": 0.007
+      }
+    }
+  ]
+}
