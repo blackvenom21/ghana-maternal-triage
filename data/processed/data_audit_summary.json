@@ -1,0 +1,40 @@
+{
+  "maternal_qa": {
+    "raw_aligned_rows": 20000,
+    "raw_unique_answers": 701,
+    "raw_exact_answer_duplicates": 19299,
+    "removed_placeholders_and_short": 1489,
+    "clean_rows": 18511,
+    "clean_unique_answers": 693,
+    "raw_danger_signs_labeled_as": {
+      "routine": 766,
+      "urgent": 454,
+      "moderate": 385,
+      "emergency": 229
+    },
+    "silver_urgency_counts": {
+      "routine": 9658,
+      "urgent": 7862,
+      "emergency": 991
+    },
+    "needs_clinical_review_count": 6379,
+    "split_counts": {
+      "train": 12958,
+      "val": 2777,
+      "test": 2776
+    },
+    "id_leakage_train_test": 0,
+    "clinical_review_sample_rows": 120
+  },
+  "facilities": {
+    "raw_rows": 3756,
+    "missing_gps_rows": 24,
+    "clean_clinical_facilities": 3496,
+    "routing_group_counts": {
+      "clinic_maternity": 2480,
+      "chps_primary": 647,
+      "hospital_comprehensive": 369
+    },
+    "regions_covered": 10
+  }
+}
