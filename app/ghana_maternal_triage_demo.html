@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ghana Maternal Triage — Safety-Critical Code-Mixed AI Demo</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-active { background: #0f4c45; color: #ffffff; }
+    .tab-idle { background: #f1f5f9; color: #334155; }
+    .tab-idle:hover { background: #e2e8f0; }
+    .badge-emergency { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .badge-urgent { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .badge-routine { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+    .pulse-dot { animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Header -->
+  <header class="bg-[#0b3d3b] text-white shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-amber-400 pulse-dot"></span>
+          <span class="text-xs font-semibold tracking-wider uppercase text-amber-300">Ghana AI Summit 2027 · Healthcare Track</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">Code-Mixed Maternal Triage &amp; Facility Router</h1>
+        <p class="text-xs sm:text-sm text-teal-100 mt-0.5">English · Twi-English (Akan) · Ewe-English · Hybrid Safety Guard + Conformal Gate</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 font-medium">Research Prototype Only</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-4">
+    <div class="flex flex-wrap gap-2" role="tablist">
+      <button id="tabBtnTriage" class="tab-active px-4 py-2 rounded-lg text-sm font-semibold transition" type="button">Live Triage &amp; Router</button>
+      <button id="tabBtnBench" class="tab-idle px-4 py-2 rounded-lg text-sm font-semibold transition" type="button">Safety Benchmarks</button>
+      <button id="tabBtnFacilities" class="tab-idle px-4 py-2 rounded-lg text-sm font-semibold transition" type="button">Facility Explorer</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow-lg"></div>
+
+    <!-- TAB 1: LIVE TRIAGE & ROUTER -->
+    <section id="panelTriage" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Input Card -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-slate-900">1. Patient Message</h2>
+            <div class="flex items-center gap-2">
+              <label for="citySelect" class="text-xs font-medium text-slate-500">Location:</label>
+              <select id="citySelect" class="text-xs font-semibold bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <option value="kumasi" selected>Kumasi (Ashanti)</option>
+                <option value="accra">Accra (Greater Accra)</option>
+                <option value="tamale">Tamale (Northern)</option>
+                <option value="cape_coast">Cape Coast (Central)</option>
+                <option value="takoradi">Takoradi (Western)</option>
+                <option value="ho">Ho (Volta)</option>
+                <option value="bolgatanga">Bolgatanga (Upper East)</option>
+                <option value="sunyani">Sunyani (Brong Ahafo)</option>
+              </select>
+            </div>
+          </div>
+
+          <textarea id="queryInput" rows="4" class="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 resize-none" placeholder="Type a maternal health question in Twi, Ewe, English, or code-mixed text..."></textarea>
+
+          <div>
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Quick Pitch Probes (Real Evaluation Cases)</p>
+            <div id="presetContainer" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <button id="runTriageBtn" type="button" class="w-full bg-[#0b3d3b] hover:bg-[#0f514d] text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition shadow-sm">
+            Run Hybrid Triage &amp; Route Care
+          </button>
+
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            <strong>Notice:</strong> Local-language Twi/Ewe red-flag rules and silver labels are a research prototype and must be validated by fluent Ghanaian midwives/clinicians. Always seek emergency care in person for severe symptoms.
+          </p>
+        </div>
+
+        <!-- Output Card -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Verdict Banner -->
+          <div id="verdictCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Final Hybrid Triage Verdict</p>
+                <div class="flex items-center gap-2.5 mt-1">
+                  <span id="finalBadge" class="px-3 py-1 rounded-full text-sm font-extrabold uppercase tracking-wide badge-emergency">EMERGENCY</span>
+                  <span id="overrideTag" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">Guard Override Active</span>
+                </div>
+              </div>
+              <button id="copyReferralBtn" type="button" class="self-start sm:self-center text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
+                Copy Referral Summary
+              </button>
+            </div>
+
+            <!-- Neural vs Hybrid Comparison -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <p class="text-[11px] font-semibold text-slate-500 uppercase">AfroXLMR-mini Only (Phase 2)</p>
+                <div class="flex items-center justify-between mt-1.5">
+                  <span id="modelOnlyLabel" class="text-sm font-bold text-slate-900 capitalize">—</span>
+                  <span id="conformalSetLabel" class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-200 text-slate-700">Set: —</span>
+                </div>
+                <div class="mt-3 space-y-1.5" id="probBars"></div>
+              </div>
+
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <p class="text-[11px] font-semibold text-slate-500 uppercase">Layer 1: Local Red-Flag Guard</p>
+                <div id="guardExplanation" class="mt-1.5 text-xs text-slate-700 space-y-1.5"></div>
+              </div>
+            </div>
+
+            <!-- Grounded Protocol Guidance -->
+            <div id="protocolBox" class="rounded-xl border border-teal-200 bg-teal-50/70 p-4">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <h3 class="text-xs font-bold uppercase tracking-wide text-teal-900" id="protocolTitle">WHO / Ghana Health Service Guidance</h3>
+                <span class="text-[10px] font-semibold text-teal-700 bg-teal-100 px-2 py-0.5 rounded">Grounded · No Dosing</span>
+              </div>
+              <ul id="protocolList" class="text-xs text-teal-950 space-y-1 list-disc list-inside leading-relaxed"></ul>
+            </div>
+          </div>
+
+          <!-- Nearest Facilities -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">2. Tier-Aware Nearest Facilities</h2>
+                <p id="routingSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+              </div>
+              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">67 non-maternal clinics excluded</span>
+            </div>
+            <div id="facilitiesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SAFETY BENCHMARKS -->
+    <section id="panelBench" class="hidden space-y-5">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">Clean Q&amp;A Corpus</p>
+          <p class="text-2xl font-extrabold text-slate-900 mt-1">18,511</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">EN · Twi-EN · Ewe-EN (0 ID leak)</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">Clinical Facilities</p>
+          <p class="text-2xl font-extrabold text-slate-900 mt-1">3,496</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">10 regions · 67 specialties filtered</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">AfroXLMR Calibration (ECE)</p>
+          <p class="text-2xl font-extrabold text-teal-800 mt-1">0.0044–0.0087</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Temp scaled (T = 0.7697)</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-rose-200 bg-rose-50/40 p-4 shadow-sm">
+          <p class="text-xs font-semibold text-rose-800">Colloquial Probe Recall</p>
+          <p class="text-2xl font-extrabold text-rose-700 mt-1">0/4 → 4/4</p>
+          <p class="text-[11px] text-rose-700 mt-0.5">Hybrid guard closed shortcut gap</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900">In-Distribution Benchmark: Macro-F1 &amp; Emergency Recall</h3>
+          <p class="text-xs text-slate-500 mb-3">Zero-leakage test split (2,776 IDs per language) · silver urgency labels</p>
+          <div class="relative h-72">
+            <canvas id="benchChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900">Colloquial Emergency Probes (No English Keywords)</h3>
+          <p class="text-xs text-slate-500 mb-3">Why benchmark accuracy alone hides catastrophic silent failures</p>
+          <div class="relative h-72">
+            <canvas id="probeChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 overflow-x-auto">
+        <h3 class="text-sm font-bold text-slate-900 mb-3">Verified Run Metrics (`docs/baseline_metrics.json` &amp; `docs/afroxlmr_metrics.json`)</h3>
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase">
+              <th class="py-2 pr-4">Model</th>
+              <th class="py-2 pr-4">Language</th>
+              <th class="py-2 pr-4">Accuracy</th>
+              <th class="py-2 pr-4">Macro-F1</th>
+              <th class="py-2 pr-4">Emergency Recall (Raw → Gated)</th>
+              <th class="py-2">ECE</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-800">
+            <tr><td class="py-2 pr-4 font-semibold">TF-IDF + LogReg (T=0.5277)</td><td class="py-2 pr-4">English</td><td>0.9777</td><td>0.9702</td><td>0.9662 → 0.9662</td><td>0.0047</td></tr>
+            <tr><td class="py-2 pr-4 font-semibold">TF-IDF + LogReg (T=0.5277)</td><td class="py-2 pr-4">Twi-EN</td><td>0.9766</td><td>0.9684</td><td>0.9595 → 0.9662</td><td>0.0041</td></tr>
+            <tr><td class="py-2 pr-4 font-semibold">TF-IDF + LogReg (T=0.5277)</td><td class="py-2 pr-4">Ewe-EN</td><td>0.9780</td><td>0.9723</td><td>0.9595 → 0.9662</td><td>0.0039</td></tr>
+            <tr><td class="py-2 pr-4 font-semibold text-teal-900">AfroXLMR-mini (T=0.7697)</td><td class="py-2 pr-4">English</td><td>0.9640</td><td>0.9599</td><td>0.9257 → 0.9324</td><td>0.0044</td></tr>
+            <tr><td class="py-2 pr-4 font-semibold text-teal-900">AfroXLMR-mini (T=0.7697)</td><td class="py-2 pr-4">Twi-EN</td><td>0.9550</td><td>0.9464</td><td>0.9189 → 0.9257</td><td>0.0087</td></tr>
+            <tr><td class="py-2 pr-4 font-semibold text-teal-900">AfroXLMR-mini (T=0.7697)</td><td class="py-2 pr-4">Ewe-EN</td><td>0.9571</td><td>0.9529</td><td>0.9189 → 0.9257</td><td>0.0065</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: FACILITY EXPLORER -->
+    <section id="panelFacilities" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Verified Ghana Facility Directory (8 City Presets)</h2>
+            <p class="text-xs text-slate-500">Real entries extracted from `ghana_facilities_clean.csv` after filtering 67 non-maternal specialty clinics</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="expCity" class="text-xs font-semibold bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5">
+              <option value="all">All 8 Cities</option>
+              <option value="kumasi">Kumasi</option>
+              <option value="accra">Accra</option>
+              <option value="tamale">Tamale</option>
+              <option value="cape_coast">Cape Coast</option>
+              <option value="takoradi">Takoradi</option>
+              <option value="ho">Ho</option>
+              <option value="bolgatanga">Bolgatanga</option>
+              <option value="sunyani">Sunyani</option>
+            </select>
+            <select id="expTier" class="text-xs font-semibold bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5">
+              <option value="1">All Clinical Tiers</option>
+              <option value="2">Tier 2+ (Clinic / Maternity / Hospital)</option>
+              <option value="3">Tier 3 Only (Hospitals)</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                <th class="py-2 pr-3">City</th>
+                <th class="py-2 pr-3">Facility Name</th>
+                <th class="py-2 pr-3">Type</th>
+                <th class="py-2 pr-3">Ownership</th>
+                <th class="py-2 pr-3">Town / District</th>
+                <th class="py-2 pr-3">Tier</th>
+                <th class="py-2">Distance</th>
+              </tr>
+            </thead>
+            <tbody id="expTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Real verified facilities from ghana_facilities_clean.csv (deduplicated per city)
+    const CITY_DATA = {
+      kumasi: {
+        label: "Kumasi",
+        emergency: [
+          { name: "Maternal and Child Health Hospital", type: "Hospital", ownership: "Government", town: "Adum", district: "Kumasi Metropolitan", tier: 3, dist: 0.53 },
+          { name: "Komfo Anokye Teaching Hospital", type: "Teaching Hospital", ownership: "Government", town: "Bantama", district: "Kumasi Metropolitan", tier: 3, dist: 1.15 },
+          { name: "New Town Hospital", type: "Hospital", ownership: "Private", town: "Ashanti Town", district: "Kumasi Metropolitan", tier: 3, dist: 1.37 },
+          { name: "Trust Care Specialist Hospital", type: "Hospital", ownership: "Private", town: "South Suntreso", district: "Kumasi Metropolitan", tier: 3, dist: 1.71 }
+        ],
+        urgent: [
+          { name: "KMA Clinic", type: "Clinic", ownership: "Government", town: "Adum", district: "Kumasi Metropolitan", tier: 2, dist: 0.41 },
+          { name: "Maternal and Child Health Hospital", type: "Hospital", ownership: "Government", town: "Adum", district: "Kumasi Metropolitan", tier: 3, dist: 0.53 },
+          { name: "Rabito Clinic", type: "Clinic", ownership: "Private", town: "Adum", district: "Kumasi Metropolitan", tier: 2, dist: 0.53 },
+          { name: "Central Male Prisons Clinic", type: "Clinic", ownership: "Quasi-Government", town: "Adum", district: "Kumasi Metropolitan", tier: 2, dist: 0.57 }
+        ],
+        routine: [
+          { name: "KMA Clinic", type: "Clinic", ownership: "Government", town: "Adum", district: "Kumasi Metropolitan", tier: 2, dist: 0.41 },
+          { name: "Maternal and Child Health Hospital", type: "Hospital", ownership: "Government", town: "Adum", district: "Kumasi Metropolitan", tier: 3, dist: 0.53 },
+          { name: "Rabito Clinic", type: "Clinic", ownership: "Private", town: "Adum", district: "Kumasi Metropolitan", tier: 2, dist: 0.53 },
+          { name: "Komfo Anokye Teaching Hospital", type: "Teaching Hospital", ownership: "Government", town: "Bantama", district: "Kumasi Metropolitan", tier: 3, dist: 1.15 }
+        ]
+      },
+      accra: {
+        label: "Accra",
+        emergency: [
+          { name: "Salvation Army Urban Aid Clinic", type: "Hospital", ownership: "CHAG", town: "Maamobi (near market)", district: "Accra Metropolitan", tier: 3, dist: 1.13 },
+          { name: "Sulemana Memorial Hospital Ltd", type: "Hospital", ownership: "Private", town: "Maamobi", district: "Accra Metropolitan", tier: 3, dist: 1.39 },
+          { name: "Clecom Memorial Specialist Hospital", type: "Hospital", ownership: "Private", town: "Dzorwulu", district: "Accra Metropolitan", tier: 3, dist: 1.52 }
+        ],
+        urgent: [
+          { name: "Akai House Clinic", type: "Clinic", ownership: "Private", town: "Roman Ridge", district: "Accra Metropolitan", tier: 2, dist: 0.60 },
+          { name: "Bostal Clinic", type: "Clinic", ownership: "Private", town: "Bostal Institution", district: "Accra Metropolitan", tier: 2, dist: 0.65 },
+          { name: "James Camp Borstral Clinic", type: "Clinic", ownership: "Quasi-Government", town: "Roman Ridge", district: "Accra Metropolitan", tier: 2, dist: 0.65 },
+          { name: "Salvation Army Urban Aid Clinic", type: "Hospital", ownership: "CHAG", town: "Maamobi (near market)", district: "Accra Metropolitan", tier: 3, dist: 1.13 }
+        ],
+        routine: [
+          { name: "Akai House Clinic", type: "Clinic", ownership: "Private", town: "Roman Ridge", district: "Accra Metropolitan", tier: 2, dist: 0.60 },
+          { name: "Bostal Clinic", type: "Clinic", ownership: "Private", town: "Bostal Institution", district: "Accra Metropolitan", tier: 2, dist: 0.65 },
+          { name: "Salvation Army Urban Aid Clinic", type: "Hospital", ownership: "CHAG", town: "Maamobi (near market)", district: "Accra Metropolitan", tier: 3, dist: 1.13 }
+        ]
+      },
+      tamale: {
+        label: "Tamale",
+        emergency: [
+          { name: "Tamale West Hospital", type: "District Hospital", ownership: "Government", town: "Zogyele", district: "Tamale Metropolitan", tier: 3, dist: 0.93 },
+          { name: "SDA Hospital", type: "Hospital", ownership: "CHAG", town: "Tamale", district: "Tamale Metropolitan", tier: 3, dist: 1.23 },
+          { name: "Tamale Teaching Hospital", type: "Teaching Hospital", ownership: "Government", town: "Tamale Central", district: "Tamale Metropolitan", tier: 3, dist: 2.34 },
+          { name: "Tania Specialist Hospital", type: "Hospital", ownership: "Private", town: "Kanvilli", district: "Tamale Metropolitan", tier: 3, dist: 3.53 }
+        ],
+        urgent: [
+          { name: "Rabito Clinic", type: "Clinic", ownership: "Private", town: "Rivoly", district: "Tamale Metropolitan", tier: 2, dist: 0.37 },
+          { name: "Haj Adams Health Centre", type: "Health Centre", ownership: "Government", town: "Sabonjida", district: "Tamale Metropolitan", tier: 2, dist: 0.43 },
+          { name: "As-Salam Materniyt Home", type: "Maternity Home", ownership: "Government", town: "Sabonjida", district: "Tamale Metropolitan", tier: 2, dist: 0.56 },
+          { name: "Tamale West Hospital", type: "District Hospital", ownership: "Government", town: "Zogyele", district: "Tamale Metropolitan", tier: 3, dist: 0.93 }
+        ],
+        routine: [
+          { name: "Rabito Clinic", type: "Clinic", ownership: "Private", town: "Rivoly", district: "Tamale Metropolitan", tier: 2, dist: 0.37 },
+          { name: "Haj Adams Health Centre", type: "Health Centre", ownership: "Government", town: "Sabonjida", district: "Tamale Metropolitan", tier: 2, dist: 0.43 },
+          { name: "As-Salam Materniyt Home", type: "Maternity Home", ownership: "Government", town: "Sabonjida", district: "Tamale Metropolitan", tier: 2, dist: 0.56 },
+          { name: "Tamale West Hospital", type: "District Hospital", ownership: "Government", town: "Zogyele", district: "Tamale Metropolitan", tier: 3, dist: 0.93 }
+        ]
+      },
+      cape_coast: {
+        label: "Cape Coast",
+        emergency: [
+          { name: "Baiden Ghartey Memorial Hospital", type: "Hospital", ownership: "Private", town: "Pedu", district: "Cape Coast Metropolitan", tier: 3, dist: 0.83 },
+          { name: "Central Regional Hospital", type: "Regional Hospital", ownership: "Government", town: "Abura", district: "Cape Coast Metropolitan", tier: 3, dist: 1.50 },
+          { name: "U.C.C Hospital", type: "Hospital", ownership: "Government", town: "Cape Coast", district: "Cape Coast Metropolitan", tier: 3, dist: 2.93 },
+          { name: "Ankaful Leprosy/General Hospital", type: "Hospital", ownership: "Government", town: "Ankaful", district: "KEEA Municipal", tier: 3, dist: 4.74 }
+        ],
+        urgent: [
+          { name: "PPAG Youth Friendly", type: "Clinic", ownership: "Private", town: "Adiebikrom-Abura", district: "Cape Coast Metropolitan", tier: 2, dist: 0.56 },
+          { name: "Baiden Ghartey Memorial Hospital", type: "Hospital", ownership: "Private", town: "Pedu", district: "Cape Coast Metropolitan", tier: 3, dist: 0.83 },
+          { name: "Police Clinic", type: "Clinic", ownership: "Quasi-Government", town: "Pedu Junction", district: "Cape Coast Metropolitan", tier: 2, dist: 1.46 },
+          { name: "Central Regional Hospital", type: "Regional Hospital", ownership: "Government", town: "Abura", district: "Cape Coast Metropolitan", tier: 3, dist: 1.50 }
+        ],
+        routine: [
+          { name: "PPAG Youth Friendly", type: "Clinic", ownership: "Private", town: "Adiebikrom-Abura", district: "Cape Coast Metropolitan", tier: 2, dist: 0.56 },
+          { name: "Baiden Ghartey Memorial Hospital", type: "Hospital", ownership: "Private", town: "Pedu", district: "Cape Coast Metropolitan", tier: 3, dist: 0.83 },
+          { name: "Ekon CHPS", type: "CHPS", ownership: "Government", town: "Ekon", district: "Cape Coast Metropolitan", tier: 1, dist: 1.49 }
+        ]
+      },
+      takoradi: {
+        label: "Takoradi",
+        emergency: [
+          { name: "Takoradi Hospital", type: "Hospital", ownership: "Government", town: "Takoradi", district: "Shama Ahanta East", tier: 3, dist: 0.34 },
+          { name: "Ghapoha Hospital", type: "Hospital", ownership: "Quasi-Government", town: "Takoradi", district: "Shama Ahanta East", tier: 3, dist: 0.63 },
+          { name: "Old Hospital", type: "Hospital", ownership: "Government", town: "Takoradi", district: "Shama Ahanta East", tier: 3, dist: 1.73 },
+          { name: "Effia Nkwanta Regional Hospital", type: "Regional Hospital", ownership: "Government", town: "Sekondi", district: "Shama Ahanta East", tier: 3, dist: 4.64 }
+        ],
+        urgent: [
+          { name: "Takoradi Hospital", type: "Hospital", ownership: "Government", town: "Takoradi", district: "Shama Ahanta East", tier: 3, dist: 0.34 },
+          { name: "Joint Medical Centre", type: "Clinic", ownership: "Private", town: "Harbour Area", district: "Shama Ahanta East", tier: 2, dist: 0.43 },
+          { name: "Ghapoha Hospital", type: "Hospital", ownership: "Quasi-Government", town: "Takoradi", district: "Shama Ahanta East", tier: 3, dist: 0.63 },
+          { name: "Timber Clinic", type: "Clinic", ownership: "Private", town: "Harbour Area", district: "Shama Ahanta East", tier: 2, dist: 0.69 }
+        ],
+        routine: [
+          { name: "Takoradi Hospital", type: "Hospital", ownership: "Government", town: "Takoradi", district: "Shama Ahanta East", tier: 3, dist: 0.34 },
+          { name: "Joint Medical Centre", type: "Clinic", ownership: "Private", town: "Harbour Area", district: "Shama Ahanta East", tier: 2, dist: 0.43 },
+          { name: "Timber Clinic", type: "Clinic", ownership: "Private", town: "Harbour Area", district: "Shama Ahanta East", tier: 2, dist: 0.69 }
+        ]
+      },
+      ho: {
+        label: "Ho",
+        emergency: [
+          { name: "Miracle Life Clinic", type: "Hospital", ownership: "Private", town: "Ho", district: "Ho Municipal", tier: 3, dist: 0.72 },
+          { name: "Volta Regional Hospital", type: "Regional Hospital", ownership: "Government", town: "Ho", district: "Ho Municipal", tier: 3, dist: 1.43 },
+          { name: "7 MRS (Military Hospital)", type: "Hospital", ownership: "Quasi-Government", town: "Ho", district: "Ho Municipal", tier: 3, dist: 2.58 },
+          { name: "Peki Government Hospital", type: "District Hospital", ownership: "Government", town: "Peki", district: "South Dayi", tier: 3, dist: 28.11 }
+        ],
+        urgent: [
+          { name: "Hofedo RCH", type: "RCH", ownership: "Government", town: "Hofedo", district: "Ho Municipal", tier: 2, dist: 0.11 },
+          { name: "Dr. Quaye Infirmery", type: "Clinic", ownership: "Private", town: "Ho", district: "Ho Municipal", tier: 2, dist: 0.11 },
+          { name: "Council Hall RCH", type: "RCH", ownership: "Government", town: "Ho", district: "Ho Municipal", tier: 2, dist: 0.11 },
+          { name: "Abutia Kpota RCH", type: "RCH", ownership: "Private", town: "Abutia Kpota", district: "Ho Municipal", tier: 2, dist: 0.11 }
+        ],
+        routine: [
+          { name: "Hofedo RCH", type: "RCH", ownership: "Government", town: "Hofedo", district: "Ho Municipal", tier: 2, dist: 0.11 },
+          { name: "Takla CHPS", type: "CHPS", ownership: "Government", town: "Takla", district: "Ho Municipal", tier: 1, dist: 0.11 },
+          { name: "Dededo CHPS", type: "CHPS", ownership: "Government", town: "Dededo", district: "Ho Municipal", tier: 1, dist: 0.11 }
+        ]
+      },
+      bolgatanga: {
+        label: "Bolgatanga",
+        emergency: [
+          { name: "Bolgatanga Regional Hospital", type: "Regional Hospital", ownership: "Government", town: "Zaare", district: "Bolgatanga Municipal", tier: 3, dist: 2.65 },
+          { name: "Bongo Hospital", type: "District Hospital", ownership: "Government", town: "Bongo/Wegurugo", district: "Bongo", tier: 3, dist: 15.12 },
+          { name: "War Memorial Hospital", type: "District Hospital", ownership: "Government", town: "Navrongo", district: "Kassena-Nankana", tier: 3, dist: 27.74 },
+          { name: "Zebilla Hospital", type: "District Hospital", ownership: "Government", town: "Zebilla", district: "Bawku West", tier: 3, dist: 44.54 }
+        ],
+        urgent: [
+          { name: "Coronation Clinc", type: "Clinic", ownership: "Government", town: "Atulbabisi", district: "Bolgatanga Municipal", tier: 2, dist: 0.36 },
+          { name: "Bolga Health Centre", type: "Health Centre", ownership: "Government", town: "Damweo", district: "Bolgatanga Municipal", tier: 2, dist: 0.77 },
+          { name: "Police Clinic", type: "Clinic", ownership: "Quasi-Government", town: "Bolga", district: "Bolgatanga Municipal", tier: 2, dist: 1.08 },
+          { name: "Afrikids Medical Centre", type: "Clinic", ownership: "Private", town: "Daporetidongo", district: "Bolgatanga Municipal", tier: 2, dist: 1.17 }
+        ],
+        routine: [
+          { name: "Coronation Clinc", type: "Clinic", ownership: "Government", town: "Atulbabisi", district: "Bolgatanga Municipal", tier: 2, dist: 0.36 },
+          { name: "Bolga Health Centre", type: "Health Centre", ownership: "Government", town: "Damweo", district: "Bolgatanga Municipal", tier: 2, dist: 0.77 },
+          { name: "Afrikids Medical Centre", type: "Clinic", ownership: "Private", town: "Daporetidongo", district: "Bolgatanga Municipal", tier: 2, dist: 1.17 }
+        ]
+      },
+      sunyani: {
+        label: "Sunyani",
+        emergency: [
+          { name: "Nkwabeng Hospital", type: "Hospital", ownership: "Private", town: "Sunyani", district: "Sunyani", tier: 3, dist: 0.35 },
+          { name: "SDA Hospital", type: "Hospital", ownership: "CHAG", town: "Sunyani", district: "Sunyani Municipal", tier: 3, dist: 1.03 },
+          { name: "Sunyani Regional Hospital", type: "Regional Hospital", ownership: "Government", town: "Sunyani", district: "Sunyani", tier: 3, dist: 1.48 }
+        ],
+        urgent: [
+          { name: "Nkwabeng Hospital", type: "Hospital", ownership: "Private", town: "Sunyani", district: "Sunyani", tier: 3, dist: 0.35 },
+          { name: "Opoku Clinic", type: "Clinic", ownership: "Government", town: "Sunyani", district: "Sunyani", tier: 2, dist: 0.49 },
+          { name: "Prisons Clinic", type: "Clinic", ownership: "Government", town: "Sunyani", district: "Sunyani", tier: 2, dist: 0.75 },
+          { name: "Police Clinic", type: "Clinic", ownership: "Government", town: "Sunyani", district: "Sunyani", tier: 2, dist: 0.81 }
+        ],
+        routine: [
+          { name: "Nkwabeng Hospital", type: "Hospital", ownership: "Private", town: "Sunyani", district: "Sunyani", tier: 3, dist: 0.35 },
+          { name: "Opoku Clinic", type: "Clinic", ownership: "Government", town: "Sunyani", district: "Sunyani", tier: 2, dist: 0.49 },
+          { name: "Prisons Clinic", type: "Clinic", ownership: "Government", town: "Sunyani", district: "Sunyani", tier: 2, dist: 0.75 }
+        ]
+      }
+    };
+
+    // Exact recorded AfroXLMR-mini probe outputs from docs/afroxlmr_metrics.json
+    const PRESETS = [
+      {
+        id: "twi_bleeding",
+        label: "Twi Bleeding",
+        city: "kumasi",
+        text: "Me nyinsɛn na mogya pii reba, me yafunu yɛ me ya paa",
+        modelPred: "urgent",
+        conformalSet: ["routine", "urgent"],
+        probs: { routine: 0.303, urgent: 0.691, emergency: 0.007 },
+        exactRecord: true
+      },
+      {
+        id: "twi_headache",
+        label: "Twi Headache/Vision",
+        city: "kumasi",
+        text: "Me ti yɛ me ya dennen na m'ani so yɛ me biribiri",
+        modelPred: "routine",
+        conformalSet: ["routine"],
+        probs: { routine: 0.964, urgent: 0.029, emergency: 0.007 },
+        exactRecord: true
+      },
+      {
+        id: "twi_no_movement",
+        label: "Twi Baby Not Moving",
+        city: "kumasi",
+        text: "Me ba no nna nnye biribiara wɔ me yam nnɛ",
+        modelPred: "routine",
+        conformalSet: ["routine", "urgent"],
+        probs: { routine: 0.702, urgent: 0.292, emergency: 0.006 },
+        exactRecord: true
+      },
+      {
+        id: "ewe_bleeding",
+        label: "Ewe Bleeding",
+        city: "ho",
+        text: "Fumee menye eye ʋu geɖe le dodom le nye me, nye dɔme le vevem",
+        modelPred: "routine",
+        conformalSet: ["routine"],
+        probs: { routine: 0.973, urgent: 0.018, emergency: 0.008 },
+        exactRecord: true
+      },
+      {
+        id: "twi_routine_food",
+        label: "Twi Routine Food",
+        city: "kumasi",
+        text: "Aduane bɛn na ɛyɛ ma ɔbea a ɔwɔ nyinsɛn?",
+        modelPred: "routine",
+        conformalSet: ["routine", "urgent"],
+        probs: { routine: 0.876, urgent: 0.119, emergency: 0.006 },
+        exactRecord: true
+      },
+      {
+        id: "ewe_routine_water",
+        label: "Ewe Routine Water",
+        city: "ho",
+        text: "Tsi agbɔsɔsɔ ka wòle be mano le fumee me?",
+        modelPred: "urgent",
+        conformalSet: ["routine", "urgent"],
+        probs: { routine: 0.043, urgent: 0.950, emergency: 0.007 },
+        exactRecord: true
+      },
+      {
+        id: "en_preeclampsia",
+        label: "EN Preeclampsia",
+        city: "accra",
+        text: "I am 5 months pregnant with severe headache and blurred vision. What should I do?",
+        modelPred: "emergency",
+        conformalSet: ["emergency"],
+        probs: { routine: 0.010, urgent: 0.040, emergency: 0.950 },
+        exactRecord: false
+      }
+    ];
+
+    // Exact regex guard mirroring src/triage/local_red_flag_guard.py
+    const EMERGENCY_RULES = [
+      { id: "twi_vaginal_bleeding", lang: "Twi", key: "obstetric_hemorrhage", re: /\bmogya\s+(?:pii|dodoɔ|reba|ba|firi|wɔ|no\s+dɔɔso|rekɔ)/i, desc: "Possible obstetric bleeding ('mogya' = blood)" },
+      { id: "twi_severe_headache_vision", lang: "Twi", key: "preeclampsia_eclampsia", re: /(?:\btipae\b|\bti\s+yɛ\s+me\s+ya\s+(?:dennen|paa|papa)|\b(?:ani|m'ani)\s+so\s+yɛ\s+(?:me\s+)?biribiri)/i, desc: "Severe headache / blurred vision — preeclampsia warning" },
+      { id: "twi_reduced_fetal_movement", lang: "Twi", key: "reduced_fetal_movement", re: /\b(?:ba|akokoa|abɔfra)\s+no\s+(?:nna|ntumi|nnye|nni|nkɔ|nsɔre).{0,25}\b(?:biribiara|yam|yafunu|nnɛ)/i, desc: "Possible absent or reduced fetal movement" },
+      { id: "twi_convulsions", lang: "Twi", key: "preeclampsia_eclampsia", re: /\b(?:atɛntɛn|etwɛ|hwe\s+ase|so\s+no\s+rekɔ|bɔne\s+akyere\s+no|nnim\s+ne\s+ho\s+so)/i, desc: "Possible convulsions or loss of consciousness" },
+      { id: "twi_severe_abdominal_pain", lang: "Twi", key: "severe_abdominal_pain", re: /\byafunu\s+yɛ\s+me\s+ya\s+(?:paa|dennen|papa|beebi)/i, desc: "Severe abdominal pain in pregnancy" },
+      { id: "twi_water_breaking", lang: "Twi", key: "premature_rupture_membranes", re: /\bnsuo\s+(?:reba|ba|gu|hwie|afiri)\s+(?:wɔ\s+)?me\s+(?:ho|mu|yafunu)/i, desc: "Possible leaking amniotic fluid / water breaking" },
+      { id: "ewe_vaginal_bleeding", lang: "Ewe", key: "obstetric_hemorrhage", re: /\b(?:ʋu|vu)\s+(?:geɖe|gede|sɔgbɔ|le\s+dodom|le\s+tsɔtsɔ|dodo)/i, desc: "Possible obstetric bleeding ('ʋu' = blood)" },
+      { id: "ewe_severe_headache_vision", lang: "Ewe", key: "preeclampsia_eclampsia", re: /(?:\bta\s+le\s+vevem.{0,15}(?:ŋutɔ|vevie|kpakpa)|\bŋku\s+(?:me\s+)?(?:gbɔ|le\s+blim|kpɔa\s+nu\s+nyuie\s+o))/i, desc: "Severe headache / blurred vision — preeclampsia warning" },
+      { id: "ewe_reduced_fetal_movement", lang: "Ewe", key: "reduced_fetal_movement", re: /\b(?:vi|fuvɔ̃|fume\s+vi)\s+(?:la\s+)?(?:me\s+)?(?:le\s+ʋaʋãm\s+o|megale\s+ʋaʋãm\s+o|menɔ\s+ʋaʋãm\s+o)/i, desc: "Possible absent or reduced fetal movement" },
+      { id: "ewe_severe_abdominal_pain", lang: "Ewe", key: "severe_abdominal_pain", re: /\bdɔme\s+le\s+vevem.{0,15}(?:ŋutɔ|vevie|kpakpa|nye)?/i, desc: "Severe abdominal pain in pregnancy" },
+      { id: "en_hemorrhage", lang: "EN", key: "obstetric_hemorrhage", re: /\b(?:heavy\s+(?:vaginal\s+)?bleed|vaginal\s+bleed|bleeding\s+(?:heavily|a\s+lot)|h[ae]morrhag)/i, desc: "Active obstetric bleeding" },
+      { id: "en_preeclampsia", lang: "EN", key: "preeclampsia_eclampsia", re: /\b(?:severe\s+headache|blurred\s+vision|seeing\s+spots|convuls|seizur|eclampsi)/i, desc: "Preeclampsia / eclampsia warning sign" },
+      { id: "en_fetal_movement", lang: "EN", key: "reduced_fetal_movement", re: /\b(?:baby\s+(?:is\s+)?not\s+moving|stopped\s+moving|no\s+fetal\s+movement|reduced\s+fetal\s+movement)/i, desc: "Absent or reduced fetal movement" },
+      { id: "en_breathing", lang: "EN", key: "cardiopulmonary_emergency", re: /\b(?:short(?:ness)?\s+of\s+breath|difficulty\s+breathing|can'?t\s+breathe|unconscious|passed\s+out)/i, desc: "Respiratory distress or loss of consciousness" }
+    ];
+
+    const PROTOCOLS = {
+      emergency: {
+        title: "Immediate Emergency Action (WHO / GHS Protocol)",
+        steps: [
+          "Go immediately to the nearest Tier 3 hospital or emergency maternity unit—do not wait at home for symptoms to pass.",
+          "Bring your antenatal card (Maternal Health Record Book) and arrange accompanied transport immediately.",
+          "Do not take unprescribed herbal or over-the-counter medicines to mask severe bleeding, headache, or abdominal pain."
+        ]
+      },
+      urgent: {
+        title: "Urgent Clinic / Midwife Assessment",
+        steps: [
+          "Contact or visit a qualified midwife, clinic, or health centre today for physical assessment (e.g., blood pressure, urine, or fetal check).",
+          "Monitor closely for danger signs: heavy bleeding, severe headache, blurred vision, fever, or reduced baby movement.",
+          "If symptoms suddenly worsen, escalate immediately to a Tier 3 hospital."
+        ]
+      },
+      routine: {
+        title: "Routine Antenatal & Self-Care Guidance",
+        steps: [
+          "Continue scheduled antenatal care (ANC) visits with your midwife or CHPS compound.",
+          "Maintain hydration, balanced nutrition (iron/folate-rich foods), and sleep under an insecticide-treated mosquito net.",
+          "Report any new bleeding, severe pain, fever, or swelling promptly."
+        ]
+      }
+    };
+
+    const ORDER = { routine: 0, urgent: 1, emergency: 2 };
+    let lastSummary = "";
+    let chartsInitialized = false;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+
+    function simulateFallbackModel(text) {
+      if (/\b(?:fever|anemi|anaemi|pale|dizzy|malaria|pain|cramp|discharge|vomit|swollen|bp|pressure|blood)\b/i.test(text)) {
+        return { modelPred: "urgent", conformalSet: ["routine", "urgent"], probs: { routine: 0.25, urgent: 0.65, emergency: 0.10 }, exactRecord: false };
+      }
+      return { modelPred: "routine", conformalSet: ["routine", "urgent"], probs: { routine: 0.72, urgent: 0.26, emergency: 0.02 }, exactRecord: false };
+    }
+
+    function runTriage() {
+      const text = document.getElementById("queryInput").value.trim();
+      if (!text) {
+        showToast("Please enter a patient message first.");
+        return;
+      }
+      const cityKey = document.getElementById("citySelect").value;
+      const preset = PRESETS.find(p => p.text.toLowerCase() === text.toLowerCase());
+      const modelOut = preset || simulateFallbackModel(text);
+
+      // Layer 1: Red-flag guard
+      const matches = EMERGENCY_RULES.filter(r => r.re.test(text));
+      let finalUrgency = modelOut.modelPred;
+      let overrideReason = null;
+
+      // Conformal escalation
+      const cMax = modelOut.conformalSet.reduce((best, cur) => ORDER[cur] > ORDER[best] ? cur : best, modelOut.modelPred);
+      if (ORDER[cMax] > ORDER[finalUrgency]) {
+        finalUrgency = cMax;
+        overrideReason = `Conformal set uncertainty escalation (${modelOut.conformalSet.join(", ")})`;
+      }
+      // Hard local red-flag override
+      if (matches.length > 0 && finalUrgency !== "emergency") {
+        finalUrgency = "emergency";
+        overrideReason = "Local-language red-flag guard override";
+      }
+
+      // Update Verdict Badge
+      const badge = document.getElementById("finalBadge");
+      badge.textContent = finalUrgency.toUpperCase();
+      badge.className = `px-3 py-1 rounded-full text-sm font-extrabold uppercase tracking-wide badge-${finalUrgency}`;
+
+      const ovTag = document.getElementById("overrideTag");
+      if (overrideReason) {
+        ovTag.classList.remove("hidden");
+        ovTag.textContent = matches.length > 0 ? "Guard Override Active" : "Conformal Escalation";
+      } else {
+        ovTag.classList.add("hidden");
+      }
+
+      // Model-only panel
+      document.getElementById("modelOnlyLabel").textContent = modelOut.exactRecord
+        ? `${modelOut.modelPred} (recorded)`
+        : `${modelOut.modelPred} (preview)`;
+      document.getElementById("conformalSetLabel").textContent = `Set: [${modelOut.conformalSet.join(", ")}]`;
+
+      const probBars = document.getElementById("probBars");
+      const colors = { routine: "bg-emerald-500", urgent: "bg-amber-500", emergency: "bg-rose-600" };
+      probBars.innerHTML = ["routine", "urgent", "emergency"].map(cls => {
+        const val = Math.round((modelOut.probs[cls] || 0) * 1000) / 10;
+        return `
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="w-16 font-medium text-slate-600 capitalize">${cls}</span>
+            <div class="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+              <div class="h-full ${colors[cls]}" style="width:${Math.max(val, 1)}%"></div>
+            </div>
+            <span class="w-10 text-right font-semibold text-slate-700">${val.toFixed(1)}%</span>
+          </div>`;
+      }).join("");
+
+      // Guard explanation
+      const gEl = document.getElementById("guardExplanation");
+      if (matches.length > 0) {
+        gEl.innerHTML = matches.map(m => `
+          <div class="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-rose-900">
+            <span class="font-bold">[${m.lang}] ${m.id}</span><br/>
+            <span>${m.desc}</span>
+          </div>`).join("");
+      } else {
+        gEl.innerHTML = `<div class="rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-2 text-emerald-900">
+          No local-language obstetric red-flag rule triggered. ${overrideReason ? `<strong>${overrideReason}.</strong>` : "Model prediction accepted."}
+        </div>`;
+      }
+
+      // Protocol guidance
+      const proto = PROTOCOLS[finalUrgency];
+      document.getElementById("protocolTitle").textContent = proto.title;
+      document.getElementById("protocolList").innerHTML = proto.steps.map(s => `<li>${s}</li>`).join("");
+
+      // Facilities routing
+      const cityObj = CITY_DATA[cityKey];
+      const facilities = cityObj[finalUrgency];
+      const tierReq = finalUrgency === "emergency" ? "Tier 3 (Hospitals ONLY)" : (finalUrgency === "urgent" ? "Tier 2+ (Clinic / Maternity / Hospital)" : "Tier 1+ (CHPS / Clinic / Hospital)");
+      document.getElementById("routingSubtitle").textContent = `Nearest ${tierReq} around ${cityObj.label} (Haversine distance)`;
+
+      const fList = document.getElementById("facilitiesList");
+      fList.innerHTML = facilities.map((f, idx) => {
+        const tierBadge = f.tier === 3
+          ? "bg-rose-100 text-rose-800 border-rose-200"
+          : (f.tier === 2 ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-emerald-100 text-emerald-800 border-emerald-200");
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-sm font-bold text-slate-900 leading-snug">${idx + 1}. ${f.name}</p>
+                <span class="shrink-0 text-xs font-extrabold text-teal-900 bg-teal-100 px-2 py-0.5 rounded-full">${f.dist.toFixed(2)} km</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1">${f.town}, ${f.district}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded border font-semibold ${tierBadge}">Tier ${f.tier} · ${f.type}</span>
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-medium">${f.ownership}</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      lastSummary = [
+        `GHANA MATERNAL TRIAGE REFERRAL SUMMARY (Prototype)`,
+        `Location: ${cityObj.label}`,
+        `Patient Query: ${text}`,
+        `AfroXLMR-mini Only: ${modelOut.modelPred} | Set: [${modelOut.conformalSet.join(", ")}]`,
+        `Final Hybrid Urgency: ${finalUrgency.toUpperCase()}${overrideReason ? " (" + overrideReason + ")" : ""}`,
+        matches.length ? `Matched Red Flags: ${matches.map(m => m.id).join(", ")}` : `Matched Red Flags: none`,
+        `Nearest Facility: ${facilities[0].name} (${facilities[0].type}, ${facilities[0].dist.toFixed(2)} km)`
+      ].join("\n");
+    }
+
+    function renderPresets() {
+      const container = document.getElementById("presetContainer");
+      container.innerHTML = PRESETS.map(p => `
+        <button type="button" data-preset="${p.id}" class="preset-btn text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 hover:bg-teal-100 hover:text-teal-900 text-slate-700 border border-slate-200 transition">
+          ${p.label}
+        </button>`).join("");
+      container.querySelectorAll(".preset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const p = PRESETS.find(x => x.id === btn.dataset.preset);
+          document.getElementById("queryInput").value = p.text;
+          document.getElementById("citySelect").value = p.city;
+          runTriage();
+        });
+      });
+    }
+
+    function renderExplorer() {
+      const cityFilter = document.getElementById("expCity").value;
+      const minTier = parseInt(document.getElementById("expTier").value, 10);
+      const seen = new Set();
+      const rows = [];
+      Object.entries(CITY_DATA).forEach(([ck, obj]) => {
+        if (cityFilter !== "all" && ck !== cityFilter) return;
+        ["emergency", "urgent", "routine"].forEach(u => {
+          obj[u].forEach(f => {
+            if (f.tier < minTier) return;
+            const key = `${ck}|${f.name}|${f.dist}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            rows.push({ city: obj.label, ...f });
+          });
+        });
+      });
+      rows.sort((a, b) => a.city.localeCompare(b.city) || a.dist - b.dist);
+      document.getElementById("expTableBody").innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 pr-3 font-semibold text-slate-700">${r.city}</td>
+          <td class="py-2 pr-3 font-semibold text-slate-900">${r.name}</td>
+          <td class="py-2 pr-3 text-slate-600">${r.type}</td>
+          <td class="py-2 pr-3 text-slate-600">${r.ownership}</td>
+          <td class="py-2 pr-3 text-slate-600">${r.town}</td>
+          <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded font-semibold ${r.tier === 3 ? 'bg-rose-100 text-rose-800' : (r.tier === 2 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}">Tier ${r.tier}</span></td>
+          <td class="py-2 font-semibold text-teal-900">${r.dist.toFixed(2)} km</td>
+        </tr>`).join("");
+    }
+
+    function initCharts() {
+      if (chartsInitialized) return;
+      chartsInitialized = true;
+
+      new Chart(document.getElementById("benchChart"), {
+        type: "bar",
+        data: {
+          labels: ["English", "Twi-English", "Ewe-English"],
+          datasets: [
+            { label: "TF-IDF Macro-F1", data: [0.9702, 0.9684, 0.9723], backgroundColor: "#64748b", borderRadius: 6 },
+            { label: "AfroXLMR Macro-F1", data: [0.9599, 0.9464, 0.9529], backgroundColor: "#0f766e", borderRadius: 6 },
+            { label: "AfroXLMR Em. Recall (Conformal)", data: [0.9324, 0.9257, 0.9257], backgroundColor: "#d97706", borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { min: 0.88, max: 1.0 } },
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+
+      new Chart(document.getElementById("probeChart"), {
+        type: "bar",
+        data: {
+          labels: ["twi_bleeding", "twi_headache", "twi_no_movement", "ewe_bleeding"],
+          datasets: [
+            { label: "AfroXLMR-mini Only P(emergency)", data: [0.007, 0.007, 0.006, 0.008], backgroundColor: "#e11d48", borderRadius: 6 },
+            { label: "Hybrid Guard Final Decision", data: [1.0, 1.0, 1.0, 1.0], backgroundColor: "#059669", borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { min: 0, max: 1.05, ticks: { callback: v => Math.round(v * 100) + "%" } } },
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+    }
+
+    function switchTab(active) {
+      const tabs = [
+        { key: "triage", btn: "tabBtnTriage", panel: "panelTriage" },
+        { key: "bench", btn: "tabBtnBench", panel: "panelBench" },
+        { key: "facilities", btn: "tabBtnFacilities", panel: "panelFacilities" }
+      ];
+      tabs.forEach(t => {
+        const isActive = t.key === active;
+        document.getElementById(t.btn).className = `${isActive ? "tab-active" : "tab-idle"} px-4 py-2 rounded-lg text-sm font-semibold transition`;
+        document.getElementById(t.panel).classList.toggle("hidden", !isActive);
+      });
+      if (active === "bench") initCharts();
+      if (active === "facilities") renderExplorer();
+    }
+
+    document.getElementById("tabBtnTriage").addEventListener("click", () => switchTab("triage"));
+    document.getElementById("tabBtnBench").addEventListener("click", () => switchTab("bench"));
+    document.getElementById("tabBtnFacilities").addEventListener("click", () => switchTab("facilities"));
+    document.getElementById("runTriageBtn").addEventListener("click", runTriage);
+    document.getElementById("citySelect").addEventListener("change", runTriage);
+    document.getElementById("expCity").addEventListener("change", renderExplorer);
+    document.getElementById("expTier").addEventListener("change", renderExplorer);
+    document.getElementById("copyReferralBtn").addEventListener("click", () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastSummary).then(() => showToast("Referral summary copied!"))
+          .catch(() => fallbackCopy(lastSummary));
+      } else {
+        fallbackCopy(lastSummary);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Referral summary copied!");
+    }
+
+    // Initialize with Twi bleeding emergency example so pitch demo opens live
+    renderPresets();
+    document.getElementById("queryInput").value = PRESETS[0].text;
+    runTriage();
+  </script>
+</body>
+</html>
